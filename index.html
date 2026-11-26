@@ -1,0 +1,1796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#fffdf9" />
+<title>Toddler Paint</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/paint-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/paint-192.png">
+<style>
+  :root {
+    --panel: rgba(255,255,255,.91);
+    --shadow: 0 7px 26px rgba(0,0,0,.14);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #fffdf9;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+  }
+
+  #app {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #fffdf9;
+  }
+
+  #paint {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: #fffdf9;
+    touch-action: none;
+  }
+
+  .panel {
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(10px);
+  }
+
+  #toolbar {
+    position: absolute;
+    z-index: 20;
+    left: 12px;
+    top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+    right: 12px;
+    min-height: 62px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    padding: 8px 11px;
+    border-radius: 20px;
+    transition: opacity .16s ease, transform .16s ease;
+  }
+
+  .locked #toolbar {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-18px);
+  }
+
+  .colors,
+  .sizes,
+  .brushes {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+
+  #paletteBtn {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 13px;
+    background: #ececec;
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+  }
+
+  #paletteOverlay {
+    position: absolute;
+    z-index: 80;
+    inset: 0;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: max(86px, calc(env(safe-area-inset-top) + 82px)) 16px 20px;
+    background: rgba(30,30,30,.20);
+    backdrop-filter: blur(3px);
+  }
+
+  #paletteOverlay.open {
+    display: flex;
+  }
+
+  #palettePanel {
+    width: min(760px, 96vw);
+    max-height: min(72dvh, 620px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(255,255,255,.97);
+    border-radius: 24px;
+    padding: 16px;
+    box-shadow: 0 16px 50px rgba(0,0,0,.24);
+    touch-action: pan-y;
+  }
+
+  #paletteHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 2px 12px;
+  }
+
+  #paletteHeader strong {
+    font-size: 20px;
+  }
+
+  #paletteClose {
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 13px;
+    background: #ececec;
+    font-size: 22px;
+  }
+
+  #paletteList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .palette-choice {
+    border: 0;
+    border-radius: 17px;
+    background: #f3f3f3;
+    padding: 10px;
+    text-align: left;
+    min-height: 82px;
+  }
+
+  .palette-choice.selected {
+    outline: 3px solid #222;
+    background: #fff;
+  }
+
+  .palette-name {
+    display: block;
+    font-weight: 750;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+
+  .palette-swatches {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    height: 30px;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+  }
+
+  .palette-swatch {
+    display: block;
+  }
+
+  @media (max-width: 620px) {
+    #paletteList {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  button {
+    font: inherit;
+    touch-action: manipulation;
+  }
+
+  .color {
+    width: 39px;
+    height: 39px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 5px rgba(0,0,0,.28);
+    padding: 0;
+  }
+
+  .color.selected {
+    outline: 4px solid rgba(0,0,0,.34);
+    transform: scale(1.08);
+  }
+
+  .size,
+  .toolbtn,
+  .brushbtn {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 13px;
+    background: #ececec;
+    display: grid;
+    place-items: center;
+  }
+
+  .toolbtn {
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .brushbtn {
+    width: auto;
+    min-width: 48px;
+    padding: 0 10px;
+    font-size: 18px;
+  }
+
+  .selected-control {
+    outline: 3px solid #252525;
+    background: #fff;
+  }
+
+  .dot {
+    display: block;
+    border-radius: 50%;
+    background: #222;
+  }
+
+  #lockBtn,
+  #unlockBtn,
+  #saveBtn {
+    position: absolute;
+    z-index: 40;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    width: 58px;
+    height: 58px;
+    border: 0;
+    border-radius: 18px;
+    background: rgba(255,255,255,.94);
+    box-shadow: var(--shadow);
+    font-size: 27px;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+  }
+
+  #unlockBtn {
+    display: none;
+    opacity: .32;
+  }
+
+  #saveBtn {
+    display: grid;
+    right: calc(max(12px, env(safe-area-inset-right)) + 70px);
+    opacity: .82;
+    font-size: 24px;
+  }
+
+  .locked #lockBtn, .locked #saveBtn { display: none; }
+  .locked #unlockBtn { display: grid; }
+
+  #unlockProgress,
+  #saveProgress {
+    position: absolute;
+    inset: 4px;
+    border-radius: 15px;
+    pointer-events: none;
+    background: conic-gradient(#222 var(--p, 0deg), transparent 0);
+    -webkit-mask: radial-gradient(circle, transparent 59%, #000 61%);
+    mask: radial-gradient(circle, transparent 59%, #000 61%);
+  }
+
+  #saveProgress {
+    background: conic-gradient(#1e88e5 var(--p, 0deg), transparent 0);
+  }
+
+  #playTray {
+    position: absolute;
+    z-index: 25;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+
+  #playTray [hidden] { display: none; }
+
+  #playPanel {
+    max-width: 100%;
+    padding: 9px;
+    border: 1px solid #eee1ca;
+    border-radius: 24px;
+    background: #fffaec;
+    box-shadow: 0 6px 24px #49365a20;
+    pointer-events: auto;
+  }
+
+  .play-row {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #kidControls, #stickerControls { margin-top: 7px; }
+
+  .play-button, .sticker-choice, .kid-color, .kid-size, #kidBrush {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: #f1e9fa;
+    color: #30263f;
+    font-weight: 750;
+    padding: 0 8px;
+    cursor: pointer;
+  }
+
+  .play-button[aria-pressed="true"], .sticker-choice[aria-pressed="true"],
+  .kid-color.selected, .kid-size.selected {
+    outline: 2px solid #432d68;
+    outline-offset: 1px;
+  }
+
+  .play-button[aria-pressed="true"] { background: #ded0f7; }
+  .play-button { display: flex; gap: 5px; }
+  .play-button span { font-size: 21px; line-height: 1; }
+  .sticker-choice { font-size: 27px; background: #fff; }
+  .kid-color { min-width: 38px; min-height: 38px; border: 3px solid white; border-radius: 50%; }
+  .kid-size, #kidBrush { min-width: 38px; min-height: 38px; }
+  #kidBrush { font-size: 20px; }
+  #kidSizes { display: contents; }
+  #signatureLabel { font-size: 13px; color: #4f425c; }
+  #signature { max-width: 145px; font: inherit; padding: 5px; }
+  #grownupNote { color: #4f425c; margin: 0; font-size: 13px; }
+  #resetBtn { position: relative; background: #fff0d1; }
+  #resetProgress {
+    position: absolute;
+    inset: auto 6px 3px;
+    height: 3px;
+    border-radius: 5px;
+    background: linear-gradient(to right, #935616 var(--p, 0%), transparent 0);
+    pointer-events: none;
+  }
+
+  #stickerSets { margin-bottom: 6px; }
+  #stickerSets button { min-height: 36px; }
+
+  @media (max-width: 620px) {
+    #kidSizes { display: none; }
+    #stickerChoices { gap: 4px; }
+    .sticker-choice { min-width: 44px; padding: 0 5px; }
+  }
+
+  @media (max-width: 345px) {
+    .play-row { gap: 5px; }
+    .play-button, .sticker-choice { padding: 0 5px; }
+    .kid-color, #kidBrush { min-width: 34px; }
+    .color { width: 28px; height: 32px; }
+  }
+
+  @keyframes sticker-pop {
+    from { opacity: .75; transform: translate(-50%, -50%) scale(.55); }
+    to { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+  }
+
+  .sticker-pop {
+    position: absolute;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    border: 3px solid #b186ed;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: sticker-pop .25s ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) { .sticker-pop { display: none; } }
+
+  #hint {
+    position: absolute;
+    z-index: 50;
+    right: 12px;
+    top: calc(max(12px, env(safe-area-inset-top)) + 65px);
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(0,0,0,.60);
+    color: #fff;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+  }
+
+  #hint.show { opacity: 1; }
+
+  @media (max-width: 760px) {
+    #toolbar {
+      right: 12px;
+      gap: 6px;
+      padding: 7px 8px;
+      border-radius: 18px;
+    }
+    .color { width: 34px; height: 34px; }
+    .size, .toolbtn { width: 37px; min-width: 37px; height: 37px; }
+    .brushbtn { height: 37px; min-width: 42px; padding: 0 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="app" class="locked">
+  <canvas id="paint" aria-label="Painting canvas"></canvas>
+
+  <div id="toolbar" class="panel">
+    <div class="colors" id="colors">
+      <button class="color selected" data-color="#e53935" style="background:#e53935" aria-label="Red"></button>
+      <button class="color" data-color="#ff9800" style="background:#ff9800" aria-label="Orange"></button>
+      <button class="color" data-color="#fdd835" style="background:#fdd835" aria-label="Yellow"></button>
+      <button class="color" data-color="#43a047" style="background:#43a047" aria-label="Green"></button>
+      <button class="color" data-color="#1e88e5" style="background:#1e88e5" aria-label="Blue"></button>
+      <button class="color" data-color="#8e24aa" style="background:#8e24aa" aria-label="Purple"></button>
+      <button class="color" data-color="#ec407a" style="background:#ec407a" aria-label="Pink"></button>
+      <button class="color" data-color="#222222" style="background:#222" aria-label="Black"></button>
+    </div>
+
+    <button id="paletteBtn" title="Choose colour palette" aria-label="Choose colour palette">🎨</button>
+
+    <div class="sizes" id="sizes">
+      <button class="size" data-size="10" aria-label="Thin brush"><span class="dot" style="width:8px;height:8px"></span></button>
+      <button class="size selected-control" data-size="25" aria-label="Medium brush"><span class="dot" style="width:16px;height:16px"></span></button>
+      <button class="size" data-size="52" aria-label="Thick brush"><span class="dot" style="width:28px;height:28px"></span></button>
+    </div>
+
+    <div class="brushes" id="brushes">
+      <button class="brushbtn selected-control" data-brush="paint" title="Paint brush">🖌️</button>
+      <button class="brushbtn" data-brush="watercolor" title="Watercolor">💧</button>
+      <button class="brushbtn" data-brush="bristle" title="Bristle brush">〰️</button>
+      <button class="brushbtn" data-brush="dab" title="Dab brush">●</button>
+      <button class="brushbtn" data-brush="smudge" title="Finger smudge">☝️</button>
+    </div>
+
+    <button class="toolbtn" id="rainbowBtn" title="Rainbow brush">🌈</button>
+    <button class="toolbtn" id="undoBtn" title="Undo">↶</button>
+    <button class="toolbtn" id="clearBtn" title="New page" aria-label="New page">⌫</button>
+    <button class="toolbtn" id="fullscreenBtn" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+    <label id="signatureLabel">Sign pictures <input id="signature" maxlength="24" autocomplete="off" placeholder="Name (optional)"></label>
+    <p id="grownupNote">For a stronger lock, pin the installed app in Android. The picture is saved on this device.</p>
+  </div>
+
+  <button id="lockBtn" aria-label="Return to play mode" title="Return to play mode">🔒</button>
+
+  <button id="unlockBtn" aria-label="Hold for grown-up controls" title="Hold for grown-up controls">
+    🔓
+    <span id="unlockProgress"></span>
+  </button>
+
+  <button id="saveBtn" aria-label="Hold to download picture" title="Hold to download picture">
+    📸
+    <span id="saveProgress"></span>
+  </button>
+
+  <div id="playTray">
+    <div id="playPanel">
+      <div class="play-row" aria-label="Play tools">
+        <button class="play-button" id="paintMode" aria-pressed="true"><span aria-hidden="true">🖌️</span> Paint</button>
+        <button class="play-button" id="stickerMode" aria-pressed="false"><span aria-hidden="true">⭐</span> Stickers</button>
+        <button class="play-button" id="kidRainbow" aria-label="Rainbow brush" aria-pressed="false"><span aria-hidden="true">🌈</span></button>
+        <button class="play-button" id="resetBtn" aria-label="Hold for a new page" title="Hold for a new page"><span aria-hidden="true">↻</span><span id="resetProgress" aria-hidden="true"></span></button>
+      </div>
+      <div id="kidControls" class="play-row" aria-label="Toddler paint controls">
+    <button class="kid-color selected" data-color="#e53935" style="background:#e53935" aria-label="Red"></button>
+    <button class="kid-color" data-color="#fdd835" style="background:#fdd835" aria-label="Yellow"></button>
+    <button class="kid-color" data-color="#43a047" style="background:#43a047" aria-label="Green"></button>
+    <button class="kid-color" data-color="#1e88e5" style="background:#1e88e5" aria-label="Blue"></button>
+    <button class="kid-color" data-color="#8e24aa" style="background:#8e24aa" aria-label="Purple"></button>
+    <button class="kid-color" data-color="#ec407a" style="background:#ec407a" aria-label="Pink"></button>
+
+    <span id="kidSizes">
+    <button class="kid-size" data-size="10" aria-label="Small brush"><span class="dot" style="width:9px;height:9px"></span></button>
+    <button class="kid-size selected" data-size="25" aria-label="Medium brush"><span class="dot" style="width:17px;height:17px"></span></button>
+    <button class="kid-size" data-size="52" aria-label="Big brush"><span class="dot" style="width:28px;height:28px"></span></button>
+
+    </span>
+    <button id="kidBrush" aria-label="Change brush" title="Change brush">🖌️</button>
+  </div>
+
+
+  <div id="paletteOverlay" aria-hidden="true">
+    <div id="palettePanel" class="play-row" role="dialog" aria-label="Choose a colour palette">
+      <div id="paletteHeader">
+        <strong>Choose colours</strong>
+        <button id="paletteClose" aria-label="Close palette chooser">×</button>
+      </div>
+      <div id="paletteList"></div>
+    </div>
+  </div>
+      <div id="stickerControls" hidden>
+        <div id="stickerSets" class="play-row" aria-label="Sticker collections"></div>
+        <div id="stickerChoices" class="play-row" aria-label="Choose a sticker"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const app = document.getElementById("app");
+  const canvas = document.getElementById("paint");
+  const ctx = canvas.getContext("2d", { alpha: true, desynchronized: true });
+
+  const lockBtn = document.getElementById("lockBtn");
+  const unlockBtn = document.getElementById("unlockBtn");
+  const unlockProgress = document.getElementById("unlockProgress");
+  const saveBtn = document.getElementById("saveBtn");
+  const saveProgress = document.getElementById("saveProgress");
+  const kidBrush = document.getElementById("kidBrush");
+  const paletteBtn = document.getElementById("paletteBtn");
+  const paletteOverlay = document.getElementById("paletteOverlay");
+  const paletteList = document.getElementById("paletteList");
+  const paletteClose = document.getElementById("paletteClose");
+  const hint = document.getElementById("hint");
+
+  const pointers = new Map();
+
+  let dpr = Math.max(1, Math.min(2.25, devicePixelRatio || 1));
+  let currentColor = "#e53935";
+  let currentSize = 25;
+  let brush = "paint";
+  let rainbow = false;
+  let rainbowHue = 0;
+  let locked = true;
+  let mode = "paint";
+  let canvasReady = false;
+
+  const PALETTES = [
+    { name: "Classic Brights", colors: ["#e53935","#ff9800","#fdd835","#43a047","#1e88e5","#8e24aa","#ec407a","#222222"] },
+    { name: "Soft Pastels", colors: ["#f6a6b2","#f8c98c","#f7e49d","#a8d8a8","#9cc9e8","#b7a6e1","#e6afd1","#7c8491"] },
+    { name: "Ocean", colors: ["#073b4c","#0b7189","#1597bb","#4cc9f0","#48cae4","#52b788","#80ed99","#caf0f8"] },
+    { name: "Sunset", colors: ["#6a1b4d","#9d174d","#d94654","#f97360","#fb923c","#fbbf24","#fde68a","#7c3aed"] },
+    { name: "Forest", colors: ["#1b4332","#2d6a4f","#40916c","#52b788","#74c69d","#95d5b2","#8d6e63","#d4a373"] },
+    { name: "Candy", colors: ["#ff5d8f","#ff85a1","#ffb3c6","#c77dff","#9d4edd","#5a8dee","#64dfdf","#80ffdb"] },
+    { name: "Earth & Clay", colors: ["#6f4e37","#99582a","#bb7a45","#c98c5a","#dda15e","#bc6c25","#606c38","#283618"] },
+    { name: "Neon Pop", colors: ["#ff006e","#fb5607","#ffbe0b","#8ac926","#00f5d4","#00bbf9","#8338ec","#3a0ca3"] },
+    { name: "Berry", colors: ["#5f0f40","#8f2d56","#b23a69","#d44d7d","#ef7a9a","#7b2cbf","#5a189a","#4361ee"] },
+    { name: "Autumn", colors: ["#7f5539","#9c6644","#b5651d","#d97706","#f59e0b","#bc4749","#6a994e","#386641"] },
+    { name: "Ice Cream", colors: ["#ffcad4","#f4acb7","#ffe5d9","#d8e2dc","#bde0fe","#a2d2ff","#cdb4db","#ffc8dd"] },
+    { name: "Muted Modern", colors: ["#264653","#2a9d8f","#8ab17d","#e9c46a","#f4a261","#e76f51","#6d6875","#b5838d"] },
+    { name: "Sky & Meadow", colors: ["#4361ee","#4895ef","#4cc9f0","#90e0ef","#57cc99","#80ed99","#c7f9cc","#ffd166"] },
+    { name: "Warm Playroom", colors: ["#ef476f","#f78c6b","#ffd166","#06d6a0","#118ab2","#735d78","#b56576","#6d597a"] }
+  ];
+  let currentPalette = PALETTES[0].name;
+
+  function renderPaletteChoices() {
+    paletteList.innerHTML = "";
+    for (const palette of PALETTES) {
+      const btn = document.createElement("button");
+      btn.className = "palette-choice" + (palette.name === currentPalette ? " selected" : "");
+      btn.dataset.palette = palette.name;
+      btn.innerHTML =
+        `<span class="palette-name">${palette.name}</span>` +
+        `<span class="palette-swatches">${
+          palette.colors.map(c => `<span class="palette-swatch" style="background:${c}"></span>`).join("")
+        }</span>`;
+      paletteList.appendChild(btn);
+    }
+  }
+
+  function applyPalette(name) {
+    const palette = PALETTES.find(p => p.name === name);
+    if (!palette) return;
+    currentPalette = palette.name;
+
+    const mainButtons = [...document.querySelectorAll("#colors .color")];
+    mainButtons.forEach((btn, i) => {
+      const c = palette.colors[i % palette.colors.length];
+      btn.dataset.color = c;
+      btn.style.background = c;
+      btn.setAttribute("aria-label", `${palette.name} colour ${i + 1}`);
+    });
+
+    const kidButtons = [...document.querySelectorAll("#kidControls .kid-color")];
+    kidButtons.forEach((btn, i) => {
+      const c = palette.colors[i % palette.colors.length];
+      btn.dataset.color = c;
+      btn.style.background = c;
+      btn.setAttribute("aria-label", `${palette.name} colour ${i + 1}`);
+    });
+
+    currentColor = palette.colors[0];
+    setRainbow(false);
+    renderPaletteChoices();
+    closePalettePicker();
+    flash(palette.name);
+  }
+
+  function openPalettePicker(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    renderPaletteChoices();
+    paletteOverlay.classList.add("open");
+    paletteOverlay.setAttribute("aria-hidden", "false");
+  }
+
+  function closePalettePicker(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    paletteOverlay.classList.remove("open");
+    paletteOverlay.setAttribute("aria-hidden", "true");
+  }
+
+  const history = [null];
+  const MAX_HISTORY = 8;
+  const STORAGE_KEY = location.pathname.replace(/index\.html$/, "");
+  let saveTimer = 0;
+  let revision = 0;
+  let persistedRevision = 0;
+  let database;
+
+  function flash(text) {
+    hint.textContent = text;
+    hint.classList.add("show");
+    clearTimeout(flash.t);
+    flash.t = setTimeout(() => hint.classList.remove("show"), 1400);
+  }
+
+  function openDatabase() {
+    return new Promise(resolve => {
+      if (!window.indexedDB) return resolve(null);
+      try {
+        const request = indexedDB.open("toddler-paint", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("drawings");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = request.onblocked = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function readDraft(db) {
+    return new Promise(resolve => {
+      if (!db) return resolve(null);
+      const request = db.transaction("drawings").objectStore("drawings").get(STORAGE_KEY);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    });
+  }
+
+  async function restoreDraft() {
+    try {
+      const blob = await readDraft(await database);
+      if (!blob || revision !== 0) return;
+      const picture = await createImageBitmap(blob);
+      if (revision === 0) {
+        drawSnapshot(picture);
+        history.push(snapshot());
+      }
+      picture.close();
+    } catch {
+      // Painting still works if local storage is unavailable.
+    }
+  }
+
+  async function persistDraft() {
+    clearTimeout(saveTimer);
+    const version = revision;
+    const frame = history.at(-1);
+    if (version <= persistedRevision) return;
+    try {
+      const db = await database;
+      if (!db || version !== revision || version <= persistedRevision) return;
+      const blob = frame ? await new Promise(resolve => frame.toBlob(resolve, "image/png")) : null;
+      if ((frame && !blob) || version !== revision || version <= persistedRevision) return;
+      const tx = db.transaction("drawings", "readwrite");
+      tx.oncomplete = () => { persistedRevision = Math.max(persistedRevision, version); };
+      const store = tx.objectStore("drawings");
+      if (blob) store.put(blob, STORAGE_KEY);
+      else store.delete(STORAGE_KEY);
+    } catch {
+      // Private browsing or storage quotas can prevent recovery.
+    }
+  }
+
+  function scheduleDraft() {
+    revision++;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistDraft, 240);
+  }
+
+  function snapshot(maxPixels = 1100000) {
+    const copy = document.createElement("canvas");
+    const scale = Math.min(1, Math.sqrt(maxPixels / (canvas.width * canvas.height)));
+    copy.width = Math.max(1, Math.round(canvas.width * scale));
+    copy.height = Math.max(1, Math.round(canvas.height * scale));
+    copy.getContext("2d").drawImage(canvas, 0, 0, copy.width, copy.height);
+    return copy;
+  }
+
+  function drawSnapshot(frame) {
+    ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+    if (frame) ctx.drawImage(frame, 0, 0, canvas.width / dpr, canvas.height / dpr);
+  }
+
+  function recordChange(frame = snapshot()) {
+    history.push(frame);
+    if (history.length > MAX_HISTORY) history.shift();
+    scheduleDraft();
+  }
+
+  function undo() {
+    if (pointers.size || history.length <= 1) return flash("Nothing to undo");
+    history.pop();
+    drawSnapshot(history.at(-1));
+    scheduleDraft();
+  }
+
+  function resizeCanvas() {
+    const { width, height } = app.getBoundingClientRect();
+    if (!width || !height) return;
+    const nextDpr = Math.max(1, Math.min(2, devicePixelRatio || 1));
+    const pixelWidth = Math.round(width * nextDpr);
+    const pixelHeight = Math.round(height * nextDpr);
+    if (canvasReady && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
+    if (pointers.size) finishDrawing();
+    const old = canvasReady && history.at(-1) ? snapshot(Infinity) : null;
+    dpr = nextDpr;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawSnapshot(old);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    canvasReady = true;
+  }
+
+  function finishDrawing() {
+    if (!pointers.size) return;
+    pointers.clear();
+    recordChange();
+  }
+
+  function newPage() {
+    finishDrawing();
+    if (history.at(-1)) {
+      drawSnapshot(null);
+      recordChange(null);
+    }
+    setMode("paint");
+    flash("New page");
+  }
+
+  function formatArtworkDate(date = new Date()) {
+    try {
+      return date.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    } catch (_) {
+      return date.toISOString().slice(0, 10);
+    }
+  }
+
+  function triggerDownloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+  }
+
+  function chooseSignatureColor(sourceCanvas) {
+    try {
+      const tiny = document.createElement("canvas");
+      tiny.width = 48;
+      tiny.height = 48;
+      const tctx = tiny.getContext("2d", { willReadFrequently: true });
+      tctx.drawImage(sourceCanvas, 0, 0, tiny.width, tiny.height);
+      const data = tctx.getImageData(0, 0, tiny.width, tiny.height).data;
+      const buckets = new Map();
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r > 238 && g > 238 && b > 232) continue;
+
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const sat = max - min;
+        if (sat < 24 && max > 175) continue;
+
+        const qr = Math.round(r / 48) * 48;
+        const qg = Math.round(g / 48) * 48;
+        const qb = Math.round(b / 48) * 48;
+        const key = `${qr},${qg},${qb}`;
+        const item = buckets.get(key) || { count: 0, r: 0, g: 0, b: 0, sat: 0 };
+        item.count++;
+        item.r += r;
+        item.g += g;
+        item.b += b;
+        item.sat += sat;
+        buckets.set(key, item);
+      }
+
+      let best = null;
+      let bestScore = -1;
+      for (const item of buckets.values()) {
+        const avgSat = item.sat / item.count;
+        const score = item.count * (28 + avgSat);
+        if (score > bestScore) {
+          bestScore = score;
+          best = item;
+        }
+      }
+
+      if (!best) return { r: 60, g: 95, b: 170 };
+
+      let c = {
+        r: Math.round(best.r / best.count),
+        g: Math.round(best.g / best.count),
+        b: Math.round(best.b / best.count)
+      };
+
+      // Keep the chosen artwork colour recognisable, but make it readable on
+      // the pale signature patch.
+      const lum = c.r * .299 + c.g * .587 + c.b * .114;
+      if (lum > 175) {
+        c = { r: Math.round(c.r * .62), g: Math.round(c.g * .62), b: Math.round(c.b * .62) };
+      } else if (lum < 55) {
+        c = mixRgb(c, { r: 255, g: 255, b: 255 }, .18);
+      }
+      return c;
+    } catch (_) {
+      return { r: 60, g: 95, b: 170 };
+    }
+  }
+
+  function drawChildlikeName(drawCtx, textValue, rightX, baselineY, fontSize, colour) {
+    drawCtx.save();
+    drawCtx.textAlign = "left";
+    drawCtx.textBaseline = "alphabetic";
+    drawCtx.fillStyle = rgbCss(colour, .95);
+    drawCtx.font = `700 ${fontSize}px "Comic Sans MS", "Trebuchet MS", system-ui, sans-serif`;
+
+    const widths = [...textValue].map(ch => drawCtx.measureText(ch).width);
+    const gap = Math.max(1, Math.round(fontSize * .015));
+    const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
+    let x = rightX - total;
+
+    // Slightly uneven baselines/angles make it look like simple child printing,
+    // without turning it into decorative cursive.
+    const yJitter = [0, 2, -1, 1, -2, 1];
+    const rotations = [-.035, .018, -.018, .028, -.012, .02];
+
+    [...textValue].forEach((ch, i) => {
+      const w = widths[i];
+      drawCtx.save();
+      drawCtx.translate(x + w / 2, baselineY + (yJitter[i % yJitter.length] * dpr));
+      drawCtx.rotate(rotations[i % rotations.length]);
+      drawCtx.fillText(ch, -w / 2, 0);
+      drawCtx.restore();
+      x += w + gap;
+    });
+
+    drawCtx.restore();
+  }
+
+  function saveArtwork() {
+    const now = new Date();
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    const ectx = exportCanvas.getContext("2d");
+
+    ectx.fillStyle = "#fffdf9";
+    ectx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    ectx.drawImage(canvas, 0, 0);
+
+    const pad = Math.round(24 * dpr);
+    const nameSize = Math.round(29 * dpr);
+    const dateSize = Math.round(14 * dpr);
+    const sigX = exportCanvas.width - pad;
+    const sigY = exportCanvas.height - pad;
+
+    const nameText = document.getElementById("signature").value.trim() || "Toddler Paint";
+    const dateText = formatArtworkDate(now);
+    const signatureColour = chooseSignatureColor(exportCanvas);
+
+    ectx.font = `700 ${nameSize}px "Comic Sans MS", "Trebuchet MS", system-ui, sans-serif`;
+    const nameW = ectx.measureText(nameText).width * 1.05;
+    ectx.font = `600 ${dateSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    const dateW = ectx.measureText(dateText).width;
+    const boxW = Math.max(nameW, dateW) + Math.round(20 * dpr);
+    const boxH = Math.round(57 * dpr);
+
+    // Just enough pale backing for legibility, while letting the painting show through.
+    ectx.fillStyle = "rgba(255,255,255,.42)";
+    ectx.beginPath();
+    const bx = sigX - boxW;
+    const by = sigY - boxH + Math.round(8 * dpr);
+    const br = Math.round(11 * dpr);
+    ectx.moveTo(bx + br, by);
+    ectx.arcTo(bx + boxW, by, bx + boxW, by + boxH, br);
+    ectx.arcTo(bx + boxW, by + boxH, bx, by + boxH, br);
+    ectx.arcTo(bx, by + boxH, bx, by, br);
+    ectx.arcTo(bx, by, bx + boxW, by, br);
+    ectx.closePath();
+    ectx.fill();
+
+    drawChildlikeName(
+      ectx,
+      nameText,
+      sigX - Math.round(8 * dpr),
+      sigY - Math.round(18 * dpr),
+      nameSize,
+      signatureColour
+    );
+
+    ectx.textAlign = "right";
+    ectx.textBaseline = "alphabetic";
+    ectx.fillStyle = rgbCss(signatureColour, .78);
+    ectx.font = `600 ${dateSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    ectx.fillText(dateText, sigX - Math.round(8 * dpr), sigY + Math.round(1 * dpr));
+
+    const filename = `painting-${now.toISOString().slice(0, 10)}.png`;
+
+    exportCanvas.toBlob(blob => {
+      if (!blob) {
+        flash("Could not save the picture");
+        return;
+      }
+      triggerDownloadBlob(blob, filename);
+      flash("Picture downloaded");
+    }, "image/png");
+  }
+
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function nextColor(pointerId) {
+    rainbowHue = (rainbowHue + 2.8 + (pointerId % 5)) % 360;
+    return `hsl(${rainbowHue}, 88%, 54%)`;
+  }
+
+  function rgbaFromHex(hex, alpha) {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.slice(0,2), 16);
+    const g = parseInt(h.slice(2,4), 16);
+    const b = parseInt(h.slice(4,6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function hexToRgb(hex) {
+    const h = hex.replace("#", "");
+    return {
+      r: parseInt(h.slice(0,2), 16),
+      g: parseInt(h.slice(2,4), 16),
+      b: parseInt(h.slice(4,6), 16)
+    };
+  }
+
+  function mixRgb(a, b, amount) {
+    const t = Math.max(0, Math.min(1, amount));
+    return {
+      r: Math.round(a.r * (1 - t) + b.r * t),
+      g: Math.round(a.g * (1 - t) + b.g * t),
+      b: Math.round(a.b * (1 - t) + b.b * t)
+    };
+  }
+
+  function rgbCss(c, alpha = 1) {
+    return alpha >= 1
+      ? `rgb(${c.r},${c.g},${c.b})`
+      : `rgba(${c.r},${c.g},${c.b},${alpha})`;
+  }
+
+  function sampleCanvasColor(x, y) {
+    try {
+      const px = Math.max(0, Math.min(canvas.width - 1, Math.round(x * dpr)));
+      const py = Math.max(0, Math.min(canvas.height - 1, Math.round(y * dpr)));
+      const d = ctx.getImageData(px, py, 1, 1).data;
+      const a = d[3] / 255;
+
+      // Composite the transparent paint pixel over the same warm white paper
+      // the user sees behind the canvas.
+      return {
+        r: Math.round(d[0] * a + 255 * (1 - a)),
+        g: Math.round(d[1] * a + 253 * (1 - a)),
+        b: Math.round(d[2] * a + 249 * (1 - a))
+      };
+    } catch (_) {
+      return { r: 255, g: 253, b: 249 };
+    }
+  }
+
+  function refreshPaintMix(state, x, y, force = false) {
+    if (state.rainbow || state.brush !== "paint") return;
+
+    const now = performance.now();
+    const dx = x - (state.mixX ?? x);
+    const dy = y - (state.mixY ?? y);
+    const moved = Math.hypot(dx, dy);
+
+    // Pixel readback is expensive on mobile GPUs. Sample only occasionally,
+    // then reuse that colour for many brush dabs.
+    if (!force && moved < Math.max(14, state.size * .55) && now - (state.mixTime || 0) < 42) {
+      return;
+    }
+
+    const own = hexToRgb(state.color);
+    const under = sampleCanvasColor(x, y);
+    const colourfulness =
+      Math.max(under.r, under.g, under.b) - Math.min(under.r, under.g, under.b);
+    const darkness = 255 - (under.r + under.g + under.b) / 3;
+    const pickup = Math.max(
+      0.025,
+      Math.min(0.40, (colourfulness / 255) * .33 + (darkness / 255) * .16)
+    );
+
+    state.paintMix = mixRgb(own, under, pickup);
+    state.mixX = x;
+    state.mixY = y;
+    state.mixTime = now;
+  }
+
+  function mixedPaintColor(state, pointerId, alpha = 1) {
+    if (state.rainbow) return colorForStroke(state, pointerId, alpha);
+    const mixed = state.paintMix || hexToRgb(state.color);
+    return rgbCss(mixed, alpha);
+  }
+
+  function colorForStroke(state, pointerId, alpha = 1) {
+    if (state.rainbow) {
+      const c = nextColor(pointerId);
+      if (alpha >= 1) return c;
+      // hsl with alpha is easy to express directly.
+      return c.replace("hsl(", "hsla(").replace(")", `, ${alpha})`);
+    }
+    return alpha >= 1 ? state.color : rgbaFromHex(state.color, alpha);
+  }
+
+  function stampPaint(x, y, state, pointerId) {
+    const s = state.size;
+    const a = state.angle || 0;
+
+    // One cached mixed colour, two lightweight shapes. This keeps the wet-paint
+    // look without repeated pixel reads and repeated save/restore work.
+    ctx.fillStyle = mixedPaintColor(state, pointerId, .86);
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * .55, s * .43, a, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = mixedPaintColor(state, pointerId, .24);
+    ctx.beginPath();
+    ctx.ellipse(
+      x - Math.cos(a) * s * .12,
+      y - Math.sin(a) * s * .12,
+      s * .42,
+      s * .28,
+      a,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    // Occasional small texture fleck rather than three extra dabs every time.
+    state.textureTick = (state.textureTick || 0) + 1;
+    if ((state.textureTick & 3) === 0) {
+      const jx = (Math.random() - .5) * s * .34;
+      const jy = (Math.random() - .5) * s * .26;
+      ctx.fillStyle = mixedPaintColor(state, pointerId, .22);
+      ctx.beginPath();
+      ctx.arc(x + jx, y + jy, s * .10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function stampBristle(x, y, state, pointerId) {
+    const s = state.size;
+    const a = state.angle || 0;
+    const nx = -Math.sin(a);
+    const ny = Math.cos(a);
+
+    ctx.save();
+    ctx.lineCap = "round";
+
+    const strands = Math.max(4, Math.min(10, Math.round(s / 6)));
+    for (let i = 0; i < strands; i++) {
+      const spread = ((i / Math.max(1, strands - 1)) - .5) * s * .72;
+      const jitter = (Math.random() - .5) * s * .08;
+      const ox = nx * (spread + jitter);
+      const oy = ny * (spread + jitter);
+      ctx.strokeStyle = colorForStroke(state, pointerId, .44 + Math.random() * .35);
+      ctx.lineWidth = Math.max(1.6, s / 10 * (.65 + Math.random() * .65));
+      ctx.beginPath();
+      ctx.moveTo(x + ox - Math.cos(a) * s * .26, y + oy - Math.sin(a) * s * .26);
+      ctx.lineTo(x + ox + Math.cos(a) * s * .26, y + oy + Math.sin(a) * s * .26);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function stampDab(x, y, state, pointerId) {
+    const s = state.size;
+    ctx.save();
+    ctx.fillStyle = colorForStroke(state, pointerId, .78);
+
+    const wobble = .78 + Math.random() * .28;
+    ctx.beginPath();
+    ctx.ellipse(
+      x, y,
+      s * .58 * wobble,
+      s * .42 * (1.15 - wobble * .25),
+      (state.angle || 0) + (Math.random() - .5) * .45,
+      0, Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.globalAlpha = .24;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(x - s*.13, y - s*.12, s*.18, s*.08, -.5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+
+  function stampWatercolor(x, y, state, pointerId) {
+    const s = state.size;
+    const a = state.angle || 0;
+
+    // Watercolor: soft translucent layers that bloom outward slightly.
+    ctx.fillStyle = state.rainbow ? colorForStroke(state, pointerId, .16) : colorForStroke(state, pointerId, .15);
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * .78, s * .62, a, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = state.rainbow ? colorForStroke(state, pointerId, .11) : colorForStroke(state, pointerId, .10);
+    ctx.beginPath();
+    ctx.ellipse(
+      x + Math.cos(a + 1.1) * s * .05,
+      y + Math.sin(a + 1.1) * s * .05,
+      s * .62,
+      s * .52,
+      a + .18,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    state.wcTick = (state.wcTick || 0) + 1;
+    if ((state.wcTick & 1) === 0) {
+      ctx.fillStyle = state.rainbow ? colorForStroke(state, pointerId, .07) : colorForStroke(state, pointerId, .065);
+      const jx = (Math.random() - .5) * s * .55;
+      const jy = (Math.random() - .5) * s * .55;
+      ctx.beginPath();
+      ctx.arc(x + jx, y + jy, s * (.18 + Math.random() * .10), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function ensureSmudgePatch(state, pad) {
+    // Work at CSS-pixel resolution rather than full DPR. Smudge is intentionally
+    // soft, so this is visually appropriate and cuts buffer work dramatically.
+    const size = Math.max(24, Math.ceil(pad * 2));
+
+    if (!state.smudgePatch) {
+      state.smudgePatch = document.createElement("canvas");
+      state.smudgeCtx = state.smudgePatch.getContext("2d", { alpha: true });
+    }
+
+    if (state.smudgePatch.width !== size || state.smudgePatch.height !== size) {
+      state.smudgePatch.width = size;
+      state.smudgePatch.height = size;
+    }
+
+    return size;
+  }
+
+  function stampSmudge(x, y, state) {
+    const s = Math.max(20, state.size * 1.10);
+    const dx = x - state.x;
+    const dy = y - state.y;
+    if (dx * dx + dy * dy < 2.25) return;
+
+    const pad = s * .78;
+    const size = ensureSmudgePatch(state, pad);
+    const pctx = state.smudgeCtx;
+
+    // Capture only the transparent paint layer around the previous finger point.
+    // Because the white paper is CSS, blank areas in this patch are truly empty.
+    pctx.setTransform(1, 0, 0, 1, 0, 0);
+    pctx.globalCompositeOperation = "source-over";
+    pctx.globalAlpha = 1;
+    pctx.clearRect(0, 0, size, size);
+
+    const srcLeft = state.x - pad;
+    const srcTop = state.y - pad;
+
+    try {
+      pctx.drawImage(
+        canvas,
+        srcLeft * dpr,
+        srcTop * dpr,
+        pad * 2 * dpr,
+        pad * 2 * dpr,
+        0,
+        0,
+        size,
+        size
+      );
+    } catch (_) {
+      state.x = x;
+      state.y = y;
+      return;
+    }
+
+    ctx.save();
+
+    // Remove a small amount from where the finger picked the paint up.
+    // destination-out uses the patch's alpha as the mask, so empty paper is
+    // completely unaffected.
+    ctx.beginPath();
+    ctx.arc(state.x, state.y, pad * .88, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = .13;
+    ctx.drawImage(
+      state.smudgePatch,
+      state.x - pad,
+      state.y - pad,
+      pad * 2,
+      pad * 2
+    );
+    ctx.restore();
+
+    ctx.save();
+
+    // Lay that pigment slightly ahead of the finger with ordinary source-over.
+    // No multiply means repeated smudging cannot burn colours toward black.
+    ctx.beginPath();
+    ctx.arc(x, y, pad * .96, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = .70;
+    ctx.drawImage(
+      state.smudgePatch,
+      x - pad + dx * .34,
+      y - pad + dy * .34,
+      pad * 2,
+      pad * 2
+    );
+
+    // Small trailing pass makes the smear continuous without another capture.
+    ctx.globalAlpha = .16;
+    ctx.drawImage(
+      state.smudgePatch,
+      x - pad + dx * .08,
+      y - pad + dy * .08,
+      pad * 2,
+      pad * 2
+    );
+    ctx.restore();
+
+    state.x = x;
+    state.y = y;
+  }
+
+  function stampAt(x, y, state, pointerId) {
+    if (state.brush === "smudge") stampSmudge(x, y, state);
+    else if (state.brush === "watercolor") stampWatercolor(x, y, state, pointerId);
+    else if (state.brush === "bristle") stampBristle(x, y, state, pointerId);
+    else if (state.brush === "dab") stampDab(x, y, state, pointerId);
+    else stampPaint(x, y, state, pointerId);
+  }
+
+  function drawSegment(prev, x, y, pointerId) {
+    const startX = prev.x;
+    const startY = prev.y;
+    const dx = x - startX;
+    const dy = y - startY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < .1) return;
+
+    prev.angle = Math.atan2(dy, dx);
+
+    if (prev.brush === "paint") {
+      refreshPaintMix(prev, x, y, false);
+    }
+
+    const spacing =
+      prev.brush === "smudge"     ? Math.max(6.5, prev.size * .28) :
+      prev.brush === "watercolor" ? Math.max(6.2, prev.size * .28) :
+      prev.brush === "bristle"    ? Math.max(2.4, prev.size * .12) :
+      prev.brush === "dab"        ? Math.max(4.2, prev.size * .22) :
+                               Math.max(3.8, prev.size * .16);
+
+    const steps = Math.max(1, Math.ceil(dist / spacing));
+
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      stampAt(startX + dx * t, startY + dy * t, prev, pointerId);
+    }
+
+    prev.x = x;
+    prev.y = y;
+  }
+
+  function beginStroke(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    const p = point(e);
+    if (mode === "stickers") {
+      placeSticker(p);
+      return;
+    }
+
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+    const state = {
+      x: p.x,
+      y: p.y,
+      brush,
+      rainbow,
+      color: currentColor,
+      size: currentSize,
+      angle: 0,
+      paintMix: hexToRgb(currentColor),
+      mixX: p.x,
+      mixY: p.y,
+      mixTime: 0,
+      textureTick: 0,
+      smudgePatch: null,
+      smudgeCtx: null
+    };
+    pointers.set(e.pointerId, state);
+
+    if (brush === "smudge") {
+      ensureSmudgePatch(state, Math.max(20, state.size * 1.10) * .76);
+    }
+    if (state.brush === "paint") refreshPaintMix(state, p.x, p.y, true);
+
+    // Draw first. No snapshot, serialization, or other work before the first mark.
+    // Smudge waits for movement because it only moves paint that already exists.
+    if (brush !== "smudge") stampAt(p.x, p.y, state, e.pointerId);
+  }
+
+  function moveStroke(e) {
+    const state = pointers.get(e.pointerId);
+    if (!state) return;
+    e.preventDefault();
+
+    // Pointer Events can contain coalesced high-frequency samples.
+    // Using them makes fast finger strokes smoother and feel more immediate.
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const sample of events.length ? events : [e]) {
+      const p = point(sample);
+      drawSegment(state, p.x, p.y, e.pointerId);
+    }
+  }
+
+  function endStroke(e) {
+    if (!pointers.has(e.pointerId)) return;
+    e.preventDefault();
+    pointers.delete(e.pointerId);
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+    // Save only after all fingers are lifted.
+    if (pointers.size === 0) recordChange();
+  }
+
+  canvas.addEventListener("pointerdown", beginStroke, { passive: false });
+  canvas.addEventListener("pointermove", moveStroke, { passive: false });
+  canvas.addEventListener("pointerup", endStroke, { passive: false });
+  canvas.addEventListener("pointercancel", endStroke, { passive: false });
+
+  canvas.addEventListener("lostpointercapture", endStroke);
+
+  const stop = e => {
+    // Palette chooser is the one place where normal vertical scrolling is useful.
+    if (e.target && e.target.closest && e.target.closest("#palettePanel") && e.type === "touchmove") return;
+    e.preventDefault();
+  };
+  document.addEventListener("touchmove", stop, { passive: false });
+  document.addEventListener("gesturestart", stop, { passive: false });
+  document.addEventListener("gesturechange", stop, { passive: false });
+  document.addEventListener("gestureend", stop, { passive: false });
+  document.addEventListener("contextmenu", stop);
+  document.addEventListener("dragstart", stop);
+
+  function syncColorButtons() {
+    document.querySelectorAll(".color").forEach(x =>
+      x.classList.toggle("selected", !rainbow && x.dataset.color === currentColor)
+    );
+    document.querySelectorAll(".kid-color").forEach(x =>
+      x.classList.toggle("selected", !rainbow && x.dataset.color === currentColor)
+    );
+  }
+
+  function syncSizeButtons() {
+    document.querySelectorAll(".size").forEach(x =>
+      x.classList.toggle("selected-control", Number(x.dataset.size) === currentSize)
+    );
+    document.querySelectorAll(".kid-size").forEach(x =>
+      x.classList.toggle("selected", Number(x.dataset.size) === currentSize)
+    );
+  }
+
+  function syncBrushButtons() {
+    document.querySelectorAll(".brushbtn").forEach(x =>
+      x.classList.toggle("selected-control", x.dataset.brush === brush)
+    );
+    kidBrush.textContent =
+      brush === "paint" ? "🖌️" :
+      brush === "watercolor" ? "💧" :
+      brush === "bristle" ? "〰️" :
+      brush === "dab" ? "●" : "☝️";
+  }
+
+  function chooseColor(c) {
+    currentColor = c;
+    setRainbow(false);
+    setMode("paint");
+  }
+
+  document.getElementById("colors").addEventListener("pointerdown", e => {
+    const b = e.target.closest(".color");
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    chooseColor(b.dataset.color);
+  }, { passive: false });
+
+  paletteBtn.addEventListener("pointerdown", openPalettePicker, { passive: false });
+  paletteClose.addEventListener("pointerdown", closePalettePicker, { passive: false });
+
+  paletteOverlay.addEventListener("pointerdown", e => {
+    if (e.target === paletteOverlay) closePalettePicker(e);
+  }, { passive: false });
+
+  paletteList.addEventListener("click", e => {
+    const choice = e.target.closest(".palette-choice");
+    if (!choice) return;
+    e.preventDefault();
+    e.stopPropagation();
+    applyPalette(choice.dataset.palette);
+  }, { passive: false });
+
+  document.getElementById("sizes").addEventListener("pointerdown", e => {
+    const b = e.target.closest(".size");
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    currentSize = Number(b.dataset.size);
+    syncSizeButtons();
+  }, { passive: false });
+
+  document.getElementById("brushes").addEventListener("pointerdown", e => {
+    const b = e.target.closest(".brushbtn");
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    brush = b.dataset.brush;
+    syncBrushButtons();
+  }, { passive: false });
+
+  document.getElementById("kidControls").addEventListener("pointerdown", e => {
+    const color = e.target.closest(".kid-color");
+    const size = e.target.closest(".kid-size");
+
+    if (color) {
+      e.preventDefault();
+      e.stopPropagation();
+      chooseColor(color.dataset.color);
+    } else if (size) {
+      e.preventDefault();
+      e.stopPropagation();
+      currentSize = Number(size.dataset.size);
+      syncSizeButtons();
+    }
+  }, { passive: false });
+
+  kidBrush.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    e.stopPropagation();
+    brush =
+      brush === "paint" ? "watercolor" :
+      brush === "watercolor" ? "bristle" :
+      brush === "bristle" ? "dab" :
+      brush === "dab" ? "smudge" : "paint";
+    syncBrushButtons();
+  }, { passive: false });
+
+  const stickerSets = [
+    { name: "Animals", icon: "🐾", choices: [["🐱", "Cat"], ["🐶", "Dog"], ["🐸", "Frog"], ["🦋", "Butterfly"], ["🐥", "Chick"], ["🦖", "Dinosaur"]] },
+    { name: "Things that go", icon: "🚗", choices: [["🚗", "Car"], ["🚂", "Train"], ["✈️", "Plane"], ["🚀", "Rocket"], ["🚜", "Tractor"], ["🚁", "Helicopter"]] },
+    { name: "Magic", icon: "✨", choices: [["⭐", "Star"], ["🌈", "Rainbow"], ["🌸", "Flower"], ["🎈", "Balloon"], ["😊", "Happy face"], ["❤️", "Heart"]] }
+  ];
+  let activeSet = 0;
+  let activeSticker = 0;
+  const byId = id => document.getElementById(id);
+  const paintMode = byId("paintMode");
+  const stickerMode = byId("stickerMode");
+  const kidRainbow = byId("kidRainbow");
+  const rainbowBtn = byId("rainbowBtn");
+
+  function pressed(button, active) {
+    button.setAttribute("aria-pressed", String(active));
+  }
+
+  function setMode(next) {
+    mode = next;
+    const painting = next === "paint";
+    pressed(paintMode, painting);
+    pressed(stickerMode, !painting);
+    byId("kidControls").hidden = !painting;
+    byId("stickerControls").hidden = painting;
+  }
+
+  function setRainbow(active) {
+    rainbow = active;
+    pressed(kidRainbow, active);
+    pressed(rainbowBtn, active);
+    rainbowBtn.classList.toggle("selected-control", active);
+    syncColorButtons();
+  }
+
+  function emojiButton(icon, name, className) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = icon;
+    button.setAttribute("aria-label", name);
+    button.title = name;
+    return button;
+  }
+
+  function renderStickerChoices() {
+    const choices = byId("stickerChoices");
+    choices.replaceChildren();
+    stickerSets[activeSet].choices.forEach(([icon, name], index) => {
+      const button = emojiButton(icon, name, "sticker-choice");
+      pressed(button, index === activeSticker);
+      button.addEventListener("click", () => {
+        activeSticker = index;
+        for (const [i, choice] of Array.from(choices.children).entries()) {
+          pressed(choice, i === index);
+        }
+      });
+      choices.append(button);
+    });
+  }
+
+  function renderStickerSets() {
+    const group = byId("stickerSets");
+    stickerSets.forEach(({ icon, name }, index) => {
+      const button = emojiButton(icon, name, "play-button");
+      pressed(button, index === activeSet);
+      button.addEventListener("click", () => {
+        if (index === activeSet) return;
+        activeSet = index;
+        activeSticker = 0;
+        for (const [i, choice] of Array.from(group.children).entries()) {
+          pressed(choice, i === index);
+        }
+        renderStickerChoices();
+      });
+      group.append(button);
+    });
+    renderStickerChoices();
+  }
+
+  function placeSticker({ x, y }) {
+    finishDrawing();
+    const [icon] = stickerSets[activeSet].choices[activeSticker];
+    const size = Math.min(80, Math.max(55, app.clientWidth * 0.13));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((Math.random() - .5) * .22);
+    ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(icon, 0, 0);
+    ctx.restore();
+    recordChange();
+
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pop = document.createElement("span");
+    pop.className = "sticker-pop";
+    pop.style.left = `${x}px`;
+    pop.style.top = `${y}px`;
+    pop.addEventListener("animationend", () => pop.remove(), { once: true });
+    app.append(pop);
+    setTimeout(() => pop.remove(), 350);
+  }
+
+  paintMode.addEventListener("click", () => setMode("paint"));
+  stickerMode.addEventListener("click", () => setMode("stickers"));
+  for (const button of [kidRainbow, rainbowBtn]) {
+    button.addEventListener("click", () => {
+      setRainbow(!rainbow);
+      setMode("paint");
+    });
+  }
+  byId("clearBtn").addEventListener("click", newPage);
+  byId("undoBtn").addEventListener("click", undo);
+
+  function fullscreen() {
+    if (document.fullscreenElement) return;
+    if (matchMedia("(display-mode: standalone)").matches) return;
+    document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+  }
+
+  function armBackGuard() {
+    if (!locked || window.history.state?.paintGuard === true) return;
+    window.history.pushState({ paintGuard: true }, "");
+  }
+
+  function unlock() {
+    locked = false;
+    app.classList.remove("locked");
+    if (window.history.state?.paintGuard === true) window.history.back();
+  }
+
+  lockBtn.addEventListener("click", () => {
+    closePalettePicker();
+    locked = true;
+    app.classList.add("locked");
+    armBackGuard();
+    fullscreen();
+  });
+  byId("fullscreenBtn").addEventListener("click", fullscreen);
+
+  // Chromium can skip history entries pushed before a real interaction.
+  document.addEventListener("pointerup", armBackGuard, true);
+  document.addEventListener("click", armBackGuard, true);
+  window.addEventListener("popstate", () => {
+    if (!locked) return;
+    armBackGuard();
+  });
+
+  function holdButton(button, progress, duration, action, unit = "deg") {
+    let pointer = null;
+    let key = null;
+    let frame = 0;
+    let start = 0;
+
+    function cancel() {
+      pointer = key = null;
+      cancelAnimationFrame(frame);
+      progress.style.setProperty("--p", "0" + unit);
+    }
+
+    function step(now) {
+      const fraction = Math.min(1, (now - start) / duration);
+      const full = unit === "%" ? 100 : 360;
+      progress.style.setProperty("--p", (fraction * full) + unit);
+      if (fraction >= 1) {
+        cancel();
+        action();
+      } else {
+        frame = requestAnimationFrame(step);
+      }
+    }
+
+    function begin() {
+      start = performance.now();
+      frame = requestAnimationFrame(step);
+    }
+
+    button.style.touchAction = "none";
+    button.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || pointer !== null || key !== null) return;
+      e.preventDefault();
+      pointer = e.pointerId;
+      button.setPointerCapture(pointer);
+      begin();
+    });
+    button.addEventListener("pointermove", e => {
+      if (e.pointerId !== pointer) return;
+      const bounds = button.getBoundingClientRect();
+      const leeway = 12;
+      if (e.clientX < bounds.left - leeway || e.clientX > bounds.right + leeway ||
+          e.clientY < bounds.top - leeway || e.clientY > bounds.bottom + leeway) cancel();
+    });
+    for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      button.addEventListener(event, e => {
+        if (e.pointerId !== pointer) return;
+      cancel();
+      if (event === "pointerup") {
+        if (button.id === "resetBtn") flash("Hold ↻ for a new page");
+        if (button === unlockBtn) flash("Hold 🔓 for grown-up controls");
+      }
+      });
+    }
+    button.addEventListener("keydown", e => {
+      if (![" ", "Enter"].includes(e.key)) return;
+      e.preventDefault();
+      if (e.repeat || pointer !== null || key !== null) return;
+      key = e.key;
+      begin();
+    });
+    button.addEventListener("keyup", e => {
+      if (e.key === key) cancel();
+    });
+    button.addEventListener("blur", cancel);
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancel();
+    });
+  }
+
+  holdButton(byId("resetBtn"), byId("resetProgress"), 750, newPage, "%");
+  holdButton(unlockBtn, unlockProgress, 1500, unlock);
+  holdButton(saveBtn, saveProgress, 1200, saveArtwork);
+
+  const signature = byId("signature");
+  const signatureKey = `toddler-paint-signature:${STORAGE_KEY}`;
+  try { signature.value = localStorage.getItem(signatureKey) || ""; } catch {}
+  signature.addEventListener("input", () => {
+    try { localStorage.setItem(signatureKey, signature.value); } catch {}
+  });
+
+  new ResizeObserver(resizeCanvas).observe(app);
+  window.addEventListener("pagehide", () => {
+    finishDrawing();
+    persistDraft();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      finishDrawing();
+      persistDraft();
+    }
+  });
+
+  renderStickerSets();
+  resizeCanvas();
+  database = openDatabase();
+  restoreDraft();
+
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+})();
+
+</script>
+</body>
+</html>
