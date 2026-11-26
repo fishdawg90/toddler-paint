@@ -429,6 +429,8 @@
 
   #hint.show { opacity: 1; }
 
+  button:focus-visible, input:focus-visible { outline: 3px solid #542e98; outline-offset: 2px; }
+
   @media (max-width: 760px) {
     #toolbar {
       right: 12px;
@@ -627,6 +629,7 @@
 
     currentColor = palette.colors[0];
     setRainbow(false);
+    setMode("paint");
     renderPaletteChoices();
     closePalettePicker();
     flash(palette.name);
@@ -694,7 +697,7 @@
       const blob = await readDraft(await database);
       if (!blob || revision !== 0) return;
       const picture = await createImageBitmap(blob);
-      if (revision === 0) {
+      if (revision === 0 && pointers.size === 0) {
         drawSnapshot(picture);
         history.push(snapshot());
       }
@@ -789,6 +792,9 @@
       recordChange(null);
     }
     setMode("paint");
+    brush = "paint";
+    setRainbow(false);
+    syncBrushButtons();
     flash("New page");
   }
 
@@ -1471,7 +1477,7 @@
     setMode("paint");
   }
 
-  document.getElementById("colors").addEventListener("pointerdown", e => {
+  document.getElementById("colors").addEventListener("click", e => {
     const b = e.target.closest(".color");
     if (!b) return;
     e.preventDefault();
@@ -1479,8 +1485,8 @@
     chooseColor(b.dataset.color);
   }, { passive: false });
 
-  paletteBtn.addEventListener("pointerdown", openPalettePicker, { passive: false });
-  paletteClose.addEventListener("pointerdown", closePalettePicker, { passive: false });
+  paletteBtn.addEventListener("click", openPalettePicker, { passive: false });
+  paletteClose.addEventListener("click", closePalettePicker, { passive: false });
 
   paletteOverlay.addEventListener("pointerdown", e => {
     if (e.target === paletteOverlay) closePalettePicker(e);
@@ -1494,7 +1500,7 @@
     applyPalette(choice.dataset.palette);
   }, { passive: false });
 
-  document.getElementById("sizes").addEventListener("pointerdown", e => {
+  document.getElementById("sizes").addEventListener("click", e => {
     const b = e.target.closest(".size");
     if (!b) return;
     e.preventDefault();
@@ -1503,16 +1509,17 @@
     syncSizeButtons();
   }, { passive: false });
 
-  document.getElementById("brushes").addEventListener("pointerdown", e => {
+  document.getElementById("brushes").addEventListener("click", e => {
     const b = e.target.closest(".brushbtn");
     if (!b) return;
     e.preventDefault();
     e.stopPropagation();
     brush = b.dataset.brush;
+    setMode("paint");
     syncBrushButtons();
   }, { passive: false });
 
-  document.getElementById("kidControls").addEventListener("pointerdown", e => {
+  document.getElementById("kidControls").addEventListener("click", e => {
     const color = e.target.closest(".kid-color");
     const size = e.target.closest(".kid-size");
 
@@ -1528,7 +1535,7 @@
     }
   }, { passive: false });
 
-  kidBrush.addEventListener("pointerdown", e => {
+  kidBrush.addEventListener("click", e => {
     e.preventDefault();
     e.stopPropagation();
     brush =

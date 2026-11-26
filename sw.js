@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const prefix = `toddler-paint:${scope.pathname}:`;
-const cacheName = prefix + "v1";
+const cacheName = prefix + "v2";
 const appFiles = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icons/paint-192.png", "./icons/paint-512.png"
